@@ -1,14 +1,20 @@
+
 <?php
 
-$host= "localhost";
+$host = "localhost";
 $user = "root";
-$password ="";
+$password = "";
 $database = "users_db";
 
-$conn = new mysqli($host, $user, $password, $database);
+try {
+    $conn = new PDO(
+        "mysql:host=$host;dbname=$database;charset=utf8mb4",$user, $password);
 
-if($conn ->connect_error){
-    die("Conenction failed: ". $conn->connect_error);
+    // Set PDO error mode to exception
+    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+} catch (PDOException $e) {
+    echo "Connection failed: " . $e->getMessage();
 }
 
 ?>

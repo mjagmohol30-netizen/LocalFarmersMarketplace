@@ -1,3 +1,4 @@
+
 <?php
 
 session_start();
@@ -9,27 +10,35 @@ $action = $_GET['action'];
 
 if($action=="plus"){
 
-mysqli_query($conn,
+$stmt = $conn->prepare(
 
 "UPDATE cart
 
 SET quantity=quantity+1
 
-WHERE cart_id='$id'");
+WHERE cart_id=?"
+
+);
+
+$stmt->execute([$id]);
 
 }
 
 if($action=="minus"){
 
-mysqli_query($conn,
+$stmt = $conn->prepare(
 
 "UPDATE cart
 
 SET quantity=quantity-1
 
-WHERE cart_id='$id'
+WHERE cart_id=?
 
-AND quantity>1");
+AND quantity>1"
+
+);
+
+$stmt->execute([$id]);
 
 }
 

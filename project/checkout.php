@@ -11,31 +11,39 @@ if (!isset($_SESSION['email'])) {
 // Get buyer ID
 $email = $_SESSION['email'];
 
-$userQuery = mysqli_query($conn,
-"SELECT id FROM users WHERE email='$email'");
+$stmt = $conn->prepare("
+    SELECT id FROM users WHERE email = ?
+");
+$stmt->execute([$email]);
 
-$user = mysqli_fetch_assoc($userQuery);
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$user) {
+    header("Location: index.php");
+    exit();
+}
 
 $buyer_id = $user['id'];
 
 
 // Get all cart items of this buyer
-$cartQuery = mysqli_query($conn,
+$cartQuery = $conn->prepare("
+    SELECT
+        cart.*,
+        products.price
+    FROM cart
+    INNER JOIN products
+        ON cart.product_id = products.product_id
+    WHERE cart.buyer_id = ?
+");
 
-"SELECT
-cart.*,
-products.price
+$cartQuery->execute([$buyer_id]);
 
-FROM cart
-
-INNER JOIN products
-ON cart.product_id = products.product_id
-
-WHERE cart.buyer_id='$buyer_id'");
+$cartItems = $cartQuery->fetchAll(PDO::FETCH_ASSOC);
 
 
 // Check if cart is empty
-if(mysqli_num_rows($cartQuery) == 0){
+if (count($cartItems) == 0) {
 
     header("Location: cart.php");
     exit();
@@ -46,70 +54,73 @@ if(mysqli_num_rows($cartQuery) == 0){
 // Compute total
 $total = 0;
 
-while($row = mysqli_fetch_assoc($cartQuery)){
+foreach ($cartItems as $row) {
 
     $total += $row['price'] * $row['quantity'];
 
 }
 
 
-// Create order
-mysqli_query($conn,
+// Create order and save order items
+try {
 
-"INSERT INTO orders
-(buyer_id, total)
-VALUES
-('$buyer_id','$total')");
+    $conn->beginTransaction();
 
+    // Create order
+    $stmt = $conn->prepare("
+        INSERT INTO orders (buyer_id, total)
+        VALUES (?, ?)
+    ");
 
-// Get newly created order ID
-$order_id = mysqli_insert_id($conn);
-
-
-// Read the cart again
-$cartQuery = mysqli_query($conn,
-
-"SELECT
-cart.*,
-products.price
-
-FROM cart
-
-INNER JOIN products
-ON cart.product_id = products.product_id
-
-WHERE cart.buyer_id='$buyer_id'");
+    $stmt->execute([$buyer_id, $total]);
 
 
-// Save each cart item into order_items
-while($row = mysqli_fetch_assoc($cartQuery)){
+    // Get newly created order ID
+    $order_id = $conn->lastInsertId();
 
-    mysqli_query($conn,
 
-    "INSERT INTO order_items
-    (order_id, product_id, quantity, price)
+    // Save each cart item into order_items
+    $stmt = $conn->prepare("
+        INSERT INTO order_items
+        (order_id, product_id, quantity, price)
+        VALUES (?, ?, ?, ?)
+    ");
 
-    VALUES
+    foreach ($cartItems as $row) {
 
-    (
-    '$order_id',
-    '".$row['product_id']."',
-    '".$row['quantity']."',
-    '".$row['price']."'
-    )");
+        $stmt->execute([
+            $order_id,
+            $row['product_id'],
+            $row['quantity'],
+            $row['price']
+        ]);
+
+    }
+
+
+    // Empty the buyer's cart
+    $stmt = $conn->prepare("
+        DELETE FROM cart
+        WHERE buyer_id = ?
+    ");
+
+    $stmt->execute([$buyer_id]);
+
+
+    // Commit transaction
+    $conn->commit();
+
+
+    // Return to buyer page
+    header("Location: buyer.php");
+    exit();
+
+} catch (PDOException $e) {
+
+    $conn->rollBack();
+
+    die("Order failed. Please try again.");
 
 }
-
-
-// Empty the buyer's cart
-mysqli_query($conn,
-
-"DELETE FROM cart
-WHERE buyer_id='$buyer_id'");
-
-
-// Return to buyer page
-header("Location: buyer.php");
-exit();
 
 ?>

@@ -5,14 +5,18 @@ require_once "config.php";
 $id = $_GET['id'];
 
 // Delete all order items that use this product
-mysqli_query($conn,
-"DELETE FROM order_items
-WHERE product_id='$id'");
+$stmt = $conn->prepare("
+    DELETE FROM order_items
+    WHERE product_id = ?
+");
+$stmt->execute([$id]);
 
 // Now delete the product
-mysqli_query($conn,
-"DELETE FROM products
-WHERE product_id='$id'");
+$stmt = $conn->prepare("
+    DELETE FROM products
+    WHERE product_id = ?
+");
+$stmt->execute([$id]);
 
 header("Location:seller.php");
 exit();

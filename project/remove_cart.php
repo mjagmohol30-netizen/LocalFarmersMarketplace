@@ -1,3 +1,4 @@
+
 <?php
 
 session_start();
@@ -5,11 +6,12 @@ require_once "config.php";
 
 $id = $_GET['id'];
 
-mysqli_query($conn,
+$stmt = $conn->prepare(
+    "DELETE FROM cart
+    WHERE cart_id = ?"
+);
 
-"DELETE FROM cart
-
-WHERE cart_id='$id'");
+$stmt->execute([$id]);
 
 header("Location:cart.php");
 
